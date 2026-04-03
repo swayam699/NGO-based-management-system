@@ -5,6 +5,7 @@ import authRoutes from "./routes/authRoutes.js";
 import ngoRoutes from "./routes/ngoRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import donationRoutes from "./routes/donationRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 
 dotenv.config();
 
@@ -17,6 +18,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/ngo", ngoRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/donations", donationRoutes);
+app.use("/api/payment", paymentRoutes);
 
 app.get("/hello", (req, res) => {
   res.send("Hello API is working");

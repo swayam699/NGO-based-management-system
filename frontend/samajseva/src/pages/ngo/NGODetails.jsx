@@ -4,6 +4,7 @@ import { Building2, MapPin, PackageOpen, CircleDollarSign, ArrowLeft, Check, X, 
 import api from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
+import MockPaymentModal from "../../components/MockPaymentModal";
 
 const COMMON_ITEMS = ["Food", "Clothes", "Medicines", "Books", "Stationery", "Blankets", "Toys"];
 
@@ -22,6 +23,8 @@ const NGODetails = () => {
   const [itemName, setItemName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [description, setDescription] = useState("");
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   // Matching System State
   const [donorItems, setDonorItems] = useState([]);
@@ -81,23 +84,46 @@ const NGODetails = () => {
 
   const { matchPercent, matchedNeeds, missingNeeds } = getMatchData();
 
-  const handleDonateMoney = async (e) => {
+  const handleDonateMoneyClick = (e) => {
     e.preventDefault();
     if (!user || user.role !== 'donor') {
       toast.error("Please log in as a donor to donate.");
       return;
     }
-    
+    if (!amount || amount <= 0) {
+      toast.error("Please enter a valid amount.");
+      return;
+    }
+    setShowPaymentModal(true);
+  };
+
+  const processMockPayment = async (mockResponse) => {
     try {
-      const res = await api.post("/donations/money", {
-        ngo_id: id,
+      const orderRes = await api.post("/payment/create-order", {
         amount: Number(amount),
       });
-      toast.success(`Successfully donated ₹${amount}! Transaction ID: ${res.data.transaction_id}`);
+      const order = orderRes.data;
+
+
+      setIsVerifying(true);
+      await api.post("/payment/verify", {
+        razorpay_payment_id: mockResponse.razorpay_payment_id,
+        razorpay_order_id: order.id,
+        razorpay_signature: mockResponse.razorpay_signature,
+        amount: Number(amount),
+        ngo_id: id,
+      });
+      setIsVerifying(false);
+
+      toast.success("Payment successful! Thank you for your donation.");
       setDonateMode(null);
       setAmount("");
+      // No longer auto-closing modal here, MockPaymentModal handles its own view
     } catch (error) {
-      toast.error(error.response?.data?.message || "Donation failed");
+      console.error(error);
+      setIsVerifying(false);
+      toast.error("Payment verification failed.");
+      setShowPaymentModal(false);
     }
   };
 
@@ -346,7 +372,7 @@ const NGODetails = () => {
                 </div>
 
                 {donateMode === 'money' ? (
-                  <form onSubmit={handleDonateMoney} className="space-y-5">
+                  <form onSubmit={handleDonateMoneyClick} className="space-y-5">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">Amount (₹)</label>
                       <input
@@ -421,6 +447,17 @@ const NGODetails = () => {
           </div>
         </div>
       </div>
+
+      {/* Embedded Mock Payment Modal */}
+      <MockPaymentModal 
+        isOpen={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        amount={amount}
+        ngoName={ngo.ngo_name}
+        donorName={user?.name}
+        onSuccess={processMockPayment}
+        isVerifying={isVerifying}
+      />
     </div>
   );
 };

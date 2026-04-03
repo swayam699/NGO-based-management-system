@@ -1,26 +1,46 @@
-import pool from './config/db.js';
+import mysql from "mysql2/promise";
+import dotenv from "dotenv";
+import path from "path";
+import { fileURLToPath } from "url";
 
-async function run() {
+dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), ".env") });
+
+async function alterDb() {
   try {
+    const conn = await mysql.createConnection({
+        host: process.env.DB_HOST || "localhost",
+        user: process.env.DB_USER || "root",
+        password: process.env.DB_PASSWORD || "",
+        database: process.env.DB_NAME || "ngo_donation_db"
+    });
+
+    console.log("Connected. Altering tables...");
+
     try {
-      await pool.query("ALTER TABLE NGOs ADD COLUMN latitude DECIMAL(10, 8)");
-      console.log("Added latitude");
+      await conn.query("ALTER TABLE Payments CHANGE transaction_id payment_id VARCHAR(255) UNIQUE");
+      console.log("Renamed transaction_id to payment_id");
     } catch (e) {
-      if (e.code !== 'ER_DUP_FIELDNAME') console.error(e);
+      console.log("transaction_id rename might have already run:", e.message);
     }
     
     try {
-      await pool.query("ALTER TABLE NGOs ADD COLUMN longitude DECIMAL(11, 8)");
-      console.log("Added longitude");
+      await conn.query("ALTER TABLE Payments ADD COLUMN order_id VARCHAR(255) AFTER payment_id");
+      console.log("Added order_id column");
     } catch (e) {
-      if (e.code !== 'ER_DUP_FIELDNAME') console.error(e);
+      console.log("order_id column might already exist:", e.message);
     }
-    
-    console.log("Migration successful");
-  } catch (e) {
-    console.error(e);
-  } finally {
-    process.exit(0);
+
+    try {
+      await conn.query("ALTER TABLE Payments CHANGE payment_status status ENUM('pending', 'completed', 'failed') DEFAULT 'pending'");
+      console.log("Renamed payment_status to status");
+    } catch (e) {
+      console.log("payment_status rename might have already run:", e.message);
+    }
+
+    await conn.end();
+    console.log("Done.");
+  } catch(e) {
+      console.error(e);
   }
 }
-run();
+alterDb();

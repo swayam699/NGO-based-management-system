@@ -77,7 +77,7 @@ export const getDonorHistory = async (req, res) => {
     try {
         const [donations] = await pool.query(
             `SELECT d.id, d.donation_type, d.item_name, d.quantity, d.created_at, n.ngo_name, 
-              p.amount, p.transaction_id, p.payment_status 
+              p.amount, p.payment_id, p.status 
        FROM Donations d
        JOIN NGOs n ON d.ngo_id = n.id
        LEFT JOIN Payments p ON d.id = p.donation_id
